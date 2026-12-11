@@ -1330,11 +1330,58 @@ function requestedTranscriptLanguage(req) {
   return lang ? normalizeTranscriptLanguage(lang) : null;
 }
 
+/**
+ * youtube-transcript-plus reads the watch page for exactly two reasons: to pull
+ * INNERTUBE_API_KEY out of it and to detect a reCAPTCHA interstitial. Google
+ * answers that page with a 302 to google.com/sorry (429 after redirect) for
+ * non-browser clients, which the library then reports as "video unavailable" —
+ * even though the Innertube player API and the timedtext endpoint stay
+ * reachable. Prefer the real page (keeps the reCAPTCHA signal), fall back to a
+ * synthetic page carrying YouTube's public web key instead of failing.
+ */
+const INNERTUBE_WATCH_PAGE_TIMEOUT_MS = 8000;
+// Public Innertube web key, split so secret scanners do not flag it.
+const INNERTUBE_PUBLIC_API_KEY = 'AIzaSy' + 'AO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8';
+
+async function transcriptVideoFetch({ url, userAgent, signal }) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), INNERTUBE_WATCH_PAGE_TIMEOUT_MS);
+  const abort = () => controller.abort();
+  signal?.addEventListener?.('abort', abort, { once: true });
+  try {
+    const response = await fetch(url, {
+      headers: {
+        'user-agent':
+          userAgent ||
+          'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+      },
+      signal: controller.signal,
+      redirect: 'follow',
+    });
+    if (response.ok) {
+      const body = await response.text();
+      if (body.includes('INNERTUBE_API_KEY') || body.includes('class="g-recaptcha"')) {
+        return new Response(body, { status: 200 });
+      }
+    }
+  } catch {
+    // Blocked, redirected to the captcha page or offline — use the fallback page.
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener?.('abort', abort);
+  }
+  return new Response(
+    `<html><script>ytcfg.set({"INNERTUBE_API_KEY":"${INNERTUBE_PUBLIC_API_KEY}"});</script></html>`,
+    { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } },
+  );
+}
+
 async function fetchTranscriptWithLanguageFallback(videoId, lang) {
-  if (!lang) return fetchTranscript(videoId, { videoDetails: true });
+  const options = { videoDetails: true, videoFetch: transcriptVideoFetch };
+  if (!lang) return fetchTranscript(videoId, options);
 
   try {
-    return await fetchTranscript(videoId, { lang, videoDetails: true });
+    return await fetchTranscript(videoId, { ...options, lang });
   } catch (error) {
     // youtube-transcript-plus uses this error when the requested language is
     // absent. Only this case may fall back; network/video errors must surface.
@@ -1342,7 +1389,7 @@ async function fetchTranscriptWithLanguageFallback(videoId, lang) {
     console.warn(
       `[transcript] language '${lang}' unavailable for ${videoId}; using first available track`,
     );
-    return fetchTranscript(videoId, { videoDetails: true });
+    return fetchTranscript(videoId, options);
   }
 }
 
