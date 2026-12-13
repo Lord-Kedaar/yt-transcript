@@ -333,3 +333,17 @@ curl http://127.0.0.1:4000/api/health
 - **Build:** syntax OK, testy 143/143
 - **Deploy:** Lenovo scp + restart (sha256 117116ee… = lokalny), :4002 HTTP 200, publicznie HTTP 200, 0 wystąpień hintu, readClipboardText ×2
 - **Rollback Lenovo:** index.html.bak-hint-20261213 + restart; lokalnie: git revert 31618f7
+
+## 2026-12-13 — Fix 502 AI: martwy fallback oMLX na Lenovo
+- **Co:** o 20:44 sonda FreeLLMAPI timeout (transient) → fallback na oMLX → 502 „Model 'gemma-4-26B-A4B-it-QAT-MLX-4bit' not found". Naprawa: `OMLX_MODEL=Qwen4-35B-A3B-oQ4e-mtp` w `/srv/storage/AI_Projects/yt-transcript/.env` + restart yt-transcript.service
+- **Dowód:** probe oMLX z Lenovo → HTTP 200 (model Qwen4-35B-A3B-oQ4e-mtp, 0.65 s); service active; :4002 i publicznie HTTP 200; `/api/health` → `{"status":"ok",...}`
+- **Backup:** `.env.bak-omlx-model-20261213` na Lenovo (rollback: przywróć + restart)
+- **Uwaga:** primary FreeLLMAPI (mac-studio:3001) był healthy przed i po incydencie — to transient timeout + martwy fallback; FreeLLMAPI nie był awaryjny
+
+## 2026-12-13 — Qwen4-35B-A3B-oQ4e-mtp bez thinking w ytTranscript (oMLX provider)
+- **Co:** `server.js`: provider oMLX wysyła teraz `reasoning_effort: OMLX_REASONING_EFFORT` (default `'none'`, env-overridable) w ścieżkach chat() i chatStream(). Pomiar na oMLX: reasoning_len 284 → 0 (stream i non-stream).
+- **Pliki:** server.js (commit 7165c74), .env lokalnie: OMLX_MODEL=Qwen4-35B-A3B-oQ4e-mtp (gemma martwa), LLM_PROVIDER/FALLBACK przywrócone do freellmapi→omlx
+- **Build:** syntax OK, testy 143/143
+- **E2E lokalnie:** transform.summarize → oMLX Qwen4-35B-A3B-oQ4e-mtp, 2437 ms, outputLength 529 (diagnostics jsonl)
+- **Deploy Lenovo:** scp server.js (sha256 27e4b5d2… = lokalny), restart, active, :4002 200, publicznie 200
+- **Rollback:** `OMLX_REASONING_EFFORT=` (puste → pole nie jest wysyłane) lub git revert 7165c74; .env Lenovo: .env.bak-omlx-model-20261213
