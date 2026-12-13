@@ -2500,6 +2500,42 @@
     urlInput.addEventListener('keydown', e => { if (e.key === 'Enter' && validateUrl()) { S.url = urlInput.value; doFetch(); } });
     fetchBtn.addEventListener('click', () => { if (validateUrl()) { S.url = urlInput.value; doFetch(); } });
 
+    /* CLIPBOARD AUTO-PASTE: on focus, if the field is empty and the clipboard
+       contains a YouTube link, paste it automatically. */
+    let clipPasteHintShown = false;
+
+    function isYouTubeUrl(text) {
+      return /^(https?:\/\/)?(www\.)?(youtube\.com|youtu\.be)\/.+/.test((text || '').trim());
+    }
+
+    async function readClipboardText() {
+      try {
+        if (navigator.clipboard && navigator.clipboard.readText) {
+          return await navigator.clipboard.readText();
+        }
+      } catch (_) {
+        /* permission denied or insecure context — fall through */
+      }
+      return '';
+    }
+
+    urlInput.addEventListener('focus', async () => {
+      if (urlInput.value.trim()) return;          // never overwrite typed content
+      const text = (await readClipboardText()).trim();
+      if (isYouTubeUrl(text)) {
+        urlInput.value = text;
+        S.url = text;
+        validateUrl();
+      } else if (text && !clipPasteHintShown) {
+        clipPasteHintShown = true;
+        const helper = $('urlHelper');
+        if (helper) {
+          helper.textContent = 'No YouTube link in clipboard. Paste it here.';
+          setTimeout(() => { helper.textContent = 'Standard YouTube and youtu.be links are supported.'; }, 4000);
+        }
+      }
+    });
+
     viewTranscript.addEventListener('click', () => setActiveView('transcript'));
     viewReconstruction.addEventListener('click', () => setActiveView('reconstruction'));
     viewSummary.addEventListener('click', () => setActiveView('summary'));
