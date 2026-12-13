@@ -2502,8 +2502,6 @@
 
     /* CLIPBOARD AUTO-PASTE: on focus, if the field is empty and the clipboard
        contains a YouTube link, paste it automatically. */
-    let clipPasteHintShown = false;
-
     function isYouTubeUrl(text) {
       return /^(https?:\/\/)?(www\.)?(youtube\.com|youtu\.be)\/.+/.test((text || '').trim());
     }
@@ -2526,13 +2524,6 @@
         urlInput.value = text;
         S.url = text;
         validateUrl();
-      } else if (text && !clipPasteHintShown) {
-        clipPasteHintShown = true;
-        const helper = $('urlHelper');
-        if (helper) {
-          helper.textContent = 'No YouTube link in clipboard. Paste it here.';
-          setTimeout(() => { helper.textContent = 'Standard YouTube and youtu.be links are supported.'; }, 4000);
-        }
       }
     });
 
