@@ -326,3 +326,10 @@ curl http://127.0.0.1:4000/api/health
 - **Co:** commit 0c22dc1 wdrożony na produkcję Lenovo `/srv/storage/AI_Projects/yt-transcript/index.html`; backup `index.html.bak-pre-clipaste-20261213`; `systemctl --user restart yt-transcript` (active)
 - **Dowód:** sha256 Lenowa = 776c010b… = sha256 lokalny; port 4002 HTTP 200; publicznie https://yttranscript.radoslaw-pleskot.com/ HTTP 200 + `readClipboardText` ×2 w serwowanym HTML
 - **Rollback:** `cp index.html.bak-pre-clipaste-20261213 index.html` na Lenovo + restart
+
+## 2026-12-13 — Fix: usunięto dymek „No YouTube link" (tylko ciche auto-paste)
+- **Co:** focus w pole URL wkleja link YouTube ze schowka bez żadnych komunikatów; usunięto hint bubble + stan clipPasteHintShown
+- **Plik:** index.html, commit 31618f7
+- **Build:** syntax OK, testy 143/143
+- **Deploy:** Lenovo scp + restart (sha256 117116ee… = lokalny), :4002 HTTP 200, publicznie HTTP 200, 0 wystąpień hintu, readClipboardText ×2
+- **Rollback Lenovo:** index.html.bak-hint-20261213 + restart; lokalnie: git revert 31618f7
