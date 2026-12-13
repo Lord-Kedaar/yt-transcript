@@ -298,3 +298,26 @@ curl http://127.0.0.1:4000/api/health
 - **Preview:** Lenovo `:4002` po `systemctl --user restart yt-transcript` (HEAD `18f2649`, sha256 `server.js` = `65e510aab0cd3a8d`), publiczne `https://yttranscript.radoslaw-pleskot.com/api/health` 200; Mac `:4000` po `launchctl kickstart -k gui/501/com.radek.yttranscript`. Realny transkrypt (286 snippetów): `provider=FreeLLMAPI`, `model=openai/gpt-oss-20b`, 1 294 ms. Duży payload (110 585 znaków): rotacja `gpt-oss-20b→gpt-oss-120b→gemini-2.5-flash-lite` (dwa `http_429`), `transform.completed` 6 721 ms, zero `provider.fallback.*`, zero oMLX.
 - **Raport:** `docs/METRICUS_FREELLMAPI_MODEL_ROTATION_2026-11-25.md`
 - **Rollback:** `git revert 7b8e0b4` + `git pull --ff-only` na Lenovo + `systemctl --user restart yt-transcript` (`launchctl kickstart -k gui/501/com.radek.yttranscript` lokalnie); router: `update api_keys set enabled=1 where id=9` + `docker restart freellmapi-freellmapi-1`; backup produkcyjny `/home/radek/yt-transcript-predeploy-20261125T164704/`.
+
+## 2026-12-11 — ytTranscript: fix „Failed to fetch transcript” (blokada watch-page Google → fallback Innertube)
+
+- **Co:** `/api/transcript` zwracał 500 „Failed to fetch transcript.” dla każdego filmu — lokalnie (`:4000`) i publicznie. Przyczyna: `youtube-transcript-plus` pobiera stronę `youtube.com/watch` wyłącznie po `INNERTUBE_API_KEY`, a Google odpowiada na nią `302 → google.com/sorry` (po przekierowaniu `429`) klientom nie-browserowym; biblioteka mapuje to na `YoutubeTranscriptVideoUnavailableError`, serwer na 500 „Failed to fetch transcript.”. Samo Innertube player API (klient ANDROID) oraz `api/timedtext` odpowiadają poprawnie. Dodano `transcriptVideoFetch` przekazywany do biblioteki jako `videoFetch`: używa prawdziwej strony, gdy zawiera `INNERTUBE_API_KEY` lub marker `g-recaptcha` (zachowany sygnał TooManyRequests), w przeciwnym razie zwraca syntetyczną stronę z publicznym kluczem web Innertube.
+- **Plik:** `server.js` (Mac + Lenovo, identyczny sha256 `41f3aeb1cf66958a553bd50faa1f7269c810b1ce9fb264257638b8c6396c8faf`), commit `2d72f9f` wypchnięty na `origin/main`
+- **Build:** `node --check server.js` OK; `eslint server.js` — dwa błędy prettier (linie 846, 942) obecne przed zmianą, zero nowych
+- **Preview:** Mac `http://localhost:4000` i `https://yttranscript.radoslaw-pleskot.com` — `/api/transcript` HTTP 200: `jNQXAC9IVRw` 6 snippetów, `9bZkp7q19f0` 67, `dQw4w9WgXcQ` 61; `/api/health` 200; kontrolki negatywne: nieprawidłowy URL → 400, nieistniejący film → 404; wariant `?lang=de` → 200 z 4 snippetami
+- **Rollback:** `git revert 2d72f9f` + `launchctl kickstart -k gui/501/com.radek.yttranscript` / `systemctl --user restart yt-transcript`; kopie `server.js.backup-20261211-225006-before-watchpage-bypass` (Mac) i `server.js.backup-20261211-225048-before-watchpage-bypass` (Lenovo)
+
+## 2026-12-11 — ytTranscript (Mac): logi launchd poza /private/tmp
+
+- **Co:** plist `com.radek.yttranscript` kierował logi do `/tmp/yt-transcript/`, a katalog zniknął przy czyszczeniu `/private/tmp` (2026-12-11) — proces pisał do skasowanego inode i przy incydencie nie było żadnego dowodu w logach. Ścieżki zmienione na `/Users/radek/Library/Logs/yttranscript/server.log` i `server.err`, katalog utworzony.
+- **Plik:** `~/Library/LaunchAgents/com.radek.yttranscript.plist`
+- **Build:** `plutil -lint` OK
+- **Preview:** usługa działa (PID 57612, `:4000` → 200, `/api/health` 200). Aktywowanie nowej ścieżki wymaga `launchctl bootout` + `bootstrap` z powłoki poza gatewayem — wewnątrz sesji gatewaya ten manewr blokuje guard; konfiguracja na dysku zadziała przy następnym załadowaniu zadania (restart/logowanie).
+- **Rollback:** `cp ~/Library/LaunchAgents/com.radek.yttranscript.plist.bak.20261211_2251*.pre-logpath-fix2 ~/Library/LaunchAgents/com.radek.yttranscript.plist`
+
+## 2026-12-13 — Clipboard auto-paste w polu URL
+- **Co:** onFocus/klik w pole `#urlInput` → odczyt schowka; jeśli link youtube.com/youtu.be → auto-wklejenie + walidacja. Treść wpisana nigdy nie nadpisywana; nie-YT tekst → jednorazowa podpowiedź w helperze.
+- **Plik:** index.html (+36 linii, commit 0c22dc1)
+- **Build:** node --check OK; testy 143/143 pass
+- **Preview:** http://localhost:4000/ HTTP 200
+- **Rollback:** .backups/index.html.pre-clipaste-20261213 lub git revert 0c22dc1
