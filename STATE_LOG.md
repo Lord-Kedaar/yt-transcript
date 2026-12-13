@@ -347,3 +347,11 @@ curl http://127.0.0.1:4000/api/health
 - **E2E lokalnie:** transform.summarize → oMLX Qwen4-35B-A3B-oQ4e-mtp, 2437 ms, outputLength 529 (diagnostics jsonl)
 - **Deploy Lenovo:** scp server.js (sha256 27e4b5d2… = lokalny), restart, active, :4002 200, publicznie 200
 - **Rollback:** `OMLX_REASONING_EFFORT=` (puste → pole nie jest wysyłane) lub git revert 7165c74; .env Lenovo: .env.bak-omlx-model-20261213
+
+## 2026-12-13 — Komunikat „Transcript unavailable" dla usuniętych/prywatnych filmów
+- **Co:** `server.js`: 404 z jasnym komunikatem „Transcript unavailable. This video has no captions, or it was removed or set to private on YouTube." zamiast generycznego „Failed to fetch transcript."; rozszerzone `TRANSCRIPT_MISSING_PATTERNS` ('video unavailable', 'private video', 'removed', 'does not exist') → te błędy nie są już retriedowane jako transient
+- **Plik:** server.js, commit 4a19a7a
+- **Build:** syntax OK, testy 143/143
+- **E2E lokalnie:** martwy film → nowy komunikat; healthy film (Rick Astley) → 200
+- **Deploy Lenovo:** scp server.js (sha256 09ad0528… = lokalny), restart active, :4002 i publicznie → nowy komunikat dla martwego filmu, healthy 200
+- **Rollback:** git revert 4a19a7a
