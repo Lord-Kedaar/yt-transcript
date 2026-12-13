@@ -121,3 +121,6 @@
 
 - The app remains single-port on `:4000`.
 - Health responses now distinguish `ok` from `degraded` when oMLX is temporarily unavailable.
+
+## 2026-12-13
+- Clipboard auto-paste: focus/klik w pole URL wkleja link YouTube ze schowka (commit 0c22dc1); zdeployowane na Lenovo + publicznie.

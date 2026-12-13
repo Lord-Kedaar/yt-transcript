@@ -321,3 +321,8 @@ curl http://127.0.0.1:4000/api/health
 - **Build:** node --check OK; testy 143/143 pass
 - **Preview:** http://localhost:4000/ HTTP 200
 - **Rollback:** .backups/index.html.pre-clipaste-20261213 lub git revert 0c22dc1
+
+## 2026-12-13 — Deploy na Lenovo (dopisanie do wpisie wyżej)
+- **Co:** commit 0c22dc1 wdrożony na produkcję Lenovo `/srv/storage/AI_Projects/yt-transcript/index.html`; backup `index.html.bak-pre-clipaste-20261213`; `systemctl --user restart yt-transcript` (active)
+- **Dowód:** sha256 Lenowa = 776c010b… = sha256 lokalny; port 4002 HTTP 200; publicznie https://yttranscript.radoslaw-pleskot.com/ HTTP 200 + `readClipboardText` ×2 w serwowanym HTML
+- **Rollback:** `cp index.html.bak-pre-clipaste-20261213 index.html` na Lenovo + restart
