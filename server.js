@@ -419,6 +419,12 @@ const TRANSCRIPT_MISSING_PATTERNS = [
   'captions',
   'subtitles',
   'subtitle',
+  'video unavailable',
+  'video is unavailable',
+  'this video is unavailable',
+  'private video',
+  'removed',
+  'does not exist',
 ];
 const RETRYABLE_STATUS_CODES = new Set([408, 425, 429, 500, 502, 503, 504, 529]);
 
@@ -1748,7 +1754,9 @@ app.get('/api/transcript', async (req, res) => {
     const message = getErrorMessage(err);
     const lower = message.toLowerCase();
     if (isMissingTranscriptError(lower)) {
-      return res.status(404).json({ error: 'No transcript found for this video.' });
+      return res.status(404).json({
+        error: 'Transcript unavailable. This video has no captions, or it was removed or set to private on YouTube.',
+      });
     }
 
     console.error('Transcript fetch error:', err);
