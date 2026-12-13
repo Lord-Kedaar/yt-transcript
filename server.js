@@ -75,6 +75,11 @@ const OMLX_URL = process.env.OMLX_URL || process.env.LM_STUDIO_URL || 'http://lo
 const OMLX_MODEL = process.env.OMLX_MODEL || process.env.LM_STUDIO_MODEL || 'gemma-4-12B-it-nvfp4';
 const OMLX_FALLBACK_MODELS = ['gemma-4-12B-it-assistant-nvfp4', 'Qwen3.5-4B-mlx-lm-nvfp4'];
 const OMLX_API_KEY = process.env.OMLX_API_KEY || process.env.LM_STUDIO_API_KEY || '';
+// oMLX thinking models (e.g. Qwen4-*-mtp) otherwise prepend a long reasoning
+// preamble; 'none' suppresses it (measured: reasoning_len 284 → 0, stream +
+// non-stream). Models that don't understand the field ignore it, so sending
+// it unconditionally is safe.
+const OMLX_REASONING_EFFORT = process.env.OMLX_REASONING_EFFORT || 'none';
 
 // FreeLLMAPI settings (used when LLM_PROVIDER=freellmapi)
 // Base URL of the FreeLLMAPI server + API key for Authorization header.
@@ -748,7 +753,16 @@ function buildOmlxProvider() {
                   'Content-Type': 'application/json',
                   ...(OMLX_API_KEY ? { Authorization: `Bearer ${OMLX_API_KEY}` } : {}),
                 },
-                body: JSON.stringify({ model, messages, temperature: 0.1, max_tokens: 8192 }),
+                body: JSON.stringify({
+                  model,
+                  messages,
+                  temperature: 0.1,
+                  max_tokens: 8192,
+                  // oMLX thinking models (e.g. Qwen4-*-mtp) emit a long
+                  // reasoning preamble otherwise; measured: reasoning_effort
+                  // =none zeroes it on oMLX for both stream and non-stream.
+                  reasoning_effort: OMLX_REASONING_EFFORT,
+                }),
               }),
             { attempts: 2, baseDelayMs: 1200, label: `oMLX chat (${model})`, ...retryOpts },
           );
@@ -788,6 +802,7 @@ function buildOmlxProvider() {
             headers: { ...(OMLX_API_KEY ? { Authorization: `Bearer ${OMLX_API_KEY}` } : {}) },
             model: candidate,
             messages,
+            reasoningEffort: OMLX_REASONING_EFFORT,
             onDelta,
             idleTimeoutMs,
             signal,
