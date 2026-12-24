@@ -91,6 +91,28 @@ export function isNonForwardable(errorClass) {
   return errorClass === 'validation' || errorClass === 'contract';
 }
 
+/**
+ * Pick the error that should represent a failed multi-model rotation.
+ *
+ * Rotation tries several model NAMES behind one provider. The state machine
+ * decides whether the provider may fail over to the next provider from the
+ * class of the error it is handed, and validation/contract errors are
+ * non-forwardable by contract. Throwing only the LAST error lets a 404 on a
+ * model name that is missing from the router catalog mask the 429/timeout that
+ * actually exhausted the other candidates — the provider then looks like a bad
+ * request and the configured fallback provider is never tried. Prefer any
+ * forwardable error; fall back to the last one when every failure is
+ * non-forwardable (a genuinely invalid request).
+ *
+ * @param {Error[]} errors - failures collected across the rotation, in order
+ * @returns {Error|null}
+ */
+export function selectRotationError(errors) {
+  const list = (Array.isArray(errors) ? errors : []).filter(Boolean);
+  if (!list.length) return null;
+  return list.find(err => !isNonForwardable(classifyProviderError(err))) ?? list[list.length - 1];
+}
+
 // ── State machine ─────────────────────────────────────────────────
 
 export const STATES = Object.freeze({

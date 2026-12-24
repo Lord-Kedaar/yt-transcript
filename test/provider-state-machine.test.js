@@ -25,6 +25,7 @@ import {
   classifyProviderError,
   isQualifiedFailure,
   isNonForwardable,
+  selectRotationError,
   STATES,
 } from '../provider-state-machine.js';
 import { createDiagnosticLogger } from '../diagnostics.js';
@@ -709,4 +710,31 @@ test('auth failure gets longer cooldown than transient', async () => {
     authCd > transientCd,
     `auth cooldown (${authCd}) should be longer than transient (${transientCd})`,
   );
+});
+
+// ── Model rotation error selection ──────────────────────────────────
+// Rotation tries several model NAMES behind one provider. It must not let a
+// non-forwardable error (404 model_not_found from the router catalog) mask a
+// forwardable one (429/timeout), or the state machine refuses the provider
+// fallback and a rate-limited router looks like a bad request.
+
+test('selectRotationError prefers a forwardable failure over a later 404', () => {
+  const rateLimited = Object.assign(new Error('All models rate-limited'), { status: 429 });
+  const modelMissing = Object.assign(new Error("Model 'x' is not in the catalog."), {
+    status: 404,
+  });
+
+  assert.equal(selectRotationError([rateLimited, modelMissing]), rateLimited);
+});
+
+test('selectRotationError keeps the last error when every failure is non-forwardable', () => {
+  const badRequest = Object.assign(new Error('bad payload'), { status: 400 });
+  const modelMissing = Object.assign(new Error('not in catalog'), { status: 404 });
+
+  assert.equal(selectRotationError([badRequest, modelMissing]), modelMissing);
+});
+
+test('selectRotationError returns null for an empty rotation', () => {
+  assert.equal(selectRotationError([]), null);
+  assert.equal(selectRotationError(null), null);
 });

@@ -10,7 +10,7 @@ import {
   publicTransformError,
   isRetryableNetworkError,
 } from './diagnostics.js';
-import { createProviderStateMachine } from './provider-state-machine.js';
+import { createProviderStateMachine, selectRotationError } from './provider-state-machine.js';
 import { probeProviderChain as probeChainHealth } from './chain-health.js';
 import { fetchChatStream } from './sse-stream.js';
 
@@ -125,7 +125,14 @@ const FREELLMAPI_HEADERS_TIMEOUT_MS = Number(process.env.FREELLMAPI_HEADERS_TIME
 // provider-level fallback for a router that is genuinely down.
 const FREELLMAPI_CANDIDATE_MODELS = [
   FREELLMAPI_MODEL,
-  ...String(process.env.FREELLMAPI_FALLBACK_MODELS || 'openai/gpt-oss-120b,gemini-2.5-flash-lite')
+  // `gemini-3.1-flash-lite`/`gemini-3.5-flash-lite` are ids the router catalog
+  // actually serves (verified against GET /v1/models 2026-12-24); a name that
+  // is not in the catalog answers 404 model_not_found, which the state machine
+  // classifies as validation and therefore refuses to fail over on.
+  ...String(
+    process.env.FREELLMAPI_FALLBACK_MODELS ||
+      'openai/gpt-oss-120b,gemini-3.1-flash-lite,gemini-3.5-flash-lite',
+  )
     .split(',')
     .map(name => name.trim())
     .filter(Boolean),
@@ -884,6 +891,7 @@ function buildFreeLLMAPIProvider() {
 
     async chat(messages, { timeoutMs = 120000, retryOpts = {} } = {}) {
       const deadline = Date.now() + FREELLMAPI_ROTATION_BUDGET_MS;
+      const rotationErrors = [];
       let lastError = null;
       let previousModel = null;
       for (const model of FREELLMAPI_CANDIDATE_MODELS) {
@@ -919,12 +927,16 @@ function buildFreeLLMAPIProvider() {
             model: data?.model || model,
           };
         } catch (err) {
+          rotationErrors.push(err);
           lastError = err;
           previousModel = model;
           if (err?.name === 'AbortError') break;
         }
       }
-      throw lastError ?? new Error('FreeLLMAPI: no candidate model is configured.');
+      throw (
+        selectRotationError(rotationErrors) ??
+        new Error('FreeLLMAPI: no candidate model is configured.')
+      );
     },
 
     async chatStream(
@@ -938,6 +950,7 @@ function buildFreeLLMAPIProvider() {
       } = {},
     ) {
       const deadline = Date.now() + FREELLMAPI_ROTATION_BUDGET_MS;
+      const rotationErrors = [];
       let lastError = null;
       let previousModel = null;
       for (const model of FREELLMAPI_CANDIDATE_MODELS) {
@@ -956,6 +969,7 @@ function buildFreeLLMAPIProvider() {
           });
           return { ...result, model };
         } catch (err) {
+          rotationErrors.push(err);
           lastError = err;
           previousModel = model;
           // Rotating after the first delta would splice two different answers
@@ -965,7 +979,10 @@ function buildFreeLLMAPIProvider() {
           if (err?.name === 'AbortError' || signal?.aborted || partiallyDelivered) break;
         }
       }
-      throw lastError ?? new Error('FreeLLMAPI: no candidate model is configured.');
+      throw (
+        selectRotationError(rotationErrors) ??
+        new Error('FreeLLMAPI: no candidate model is configured.')
+      );
     },
 
     async health() {
