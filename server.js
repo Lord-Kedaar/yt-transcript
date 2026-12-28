@@ -11,6 +11,7 @@ import {
   isRetryableNetworkError,
 } from './diagnostics.js';
 import { createProviderStateMachine, selectRotationError } from './provider-state-machine.js';
+import { pickOriginalCaptionLanguage, captionTracklistFromPlayer } from './transcript-language.js';
 import { probeProviderChain as probeChainHealth } from './chain-health.js';
 import { fetchChatStream } from './sse-stream.js';
 
@@ -46,9 +47,10 @@ const LLM_PROVIDER_FALLBACK = (process.env.LLM_PROVIDER_FALLBACK || 'omlx')
 // flakiness from cold-starting large models on each /api/lm-status or /api/transform call.
 const HEALTH_CACHE_TTL_MS = Number(process.env.HEALTH_CACHE_TTL_MS || 3000);
 
-// Transcript language policy: prefer English for the app's primary use case,
-// but fall back to the first available track when a video has no English
-// captions. The fallback is explicit and observable through the response lang.
+// Transcript language policy: default is the video's ORIGINAL language
+// ("auto") — resolved from the player's default audio track, see
+// transcript-language.js. Set YTTRANSCRIPT_TRANSCRIPT_LANG to pin a language
+// (e.g. en) globally; a per-request ?lang= query still wins over the default.
 const TRANSCRIPT_LANG_PATTERN = /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i;
 
 function normalizeTranscriptLanguage(value) {
@@ -62,13 +64,13 @@ function normalizeTranscriptLanguage(value) {
     .join('-');
 }
 
-const TRANSCRIPT_DEFAULT_LANG_RAW = (process.env.YTTRANSCRIPT_TRANSCRIPT_LANG || 'en').trim();
+const TRANSCRIPT_DEFAULT_LANG_RAW = (process.env.YTTRANSCRIPT_TRANSCRIPT_LANG || '').trim();
 const TRANSCRIPT_DEFAULT_LANG =
   TRANSCRIPT_DEFAULT_LANG_RAW === ''
     ? null
     : TRANSCRIPT_LANG_PATTERN.test(TRANSCRIPT_DEFAULT_LANG_RAW)
       ? normalizeTranscriptLanguage(TRANSCRIPT_DEFAULT_LANG_RAW)
-      : 'en';
+      : null;
 
 // oMLX settings (used when LLM_PROVIDER=omlx)
 const OMLX_URL = process.env.OMLX_URL || process.env.LM_STUDIO_URL || 'http://localhost:8585';
@@ -1414,9 +1416,60 @@ async function transcriptVideoFetch({ url, userAgent, signal }) {
   );
 }
 
+// Original caption language for a video, read from the Innertube player
+// response (audioTracks[defaultAudioTrackIndex].audioTrackId carries the
+// original audio language — captions[0] does not; see transcript-language.js).
+// Bounded and never throws: any failure returns null and the caller keeps the
+// previous "first available track" behaviour.
+const INNERTUBE_PLAYER_TIMEOUT_MS = 8000;
+
+async function resolveOriginalCaptionLanguage(videoId) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), INNERTUBE_PLAYER_TIMEOUT_MS);
+  try {
+    const response = await fetch(
+      `https://www.youtube.com/youtubei/v1/player?key=${INNERTUBE_PUBLIC_API_KEY}`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          context: {
+            client: { clientName: 'ANDROID', clientVersion: '20.10.38', androidSdkVersion: 30 },
+          },
+          videoId,
+        }),
+        signal: controller.signal,
+      },
+    );
+    if (!response.ok) return null;
+    const data = await response.json();
+    return pickOriginalCaptionLanguage(captionTracklistFromPlayer(data));
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function fetchTranscriptWithLanguageFallback(videoId, lang) {
   const options = { videoDetails: true, videoFetch: transcriptVideoFetch };
-  if (!lang) return fetchTranscript(videoId, options);
+
+  // No explicit language: use the video's original audio language, not the
+  // first caption track (which is English for auto-dubbed videos).
+  if (!lang) {
+    const original = await resolveOriginalCaptionLanguage(videoId);
+    if (original) {
+      try {
+        return await fetchTranscript(videoId, { ...options, lang: original });
+      } catch (error) {
+        if (error?.name !== 'YoutubeTranscriptNotAvailableLanguageError') throw error;
+        console.warn(
+          `[transcript] original language '${original}' unavailable for ${videoId}; using first available track`,
+        );
+      }
+    }
+    return fetchTranscript(videoId, options);
+  }
 
   try {
     return await fetchTranscript(videoId, { ...options, lang });
