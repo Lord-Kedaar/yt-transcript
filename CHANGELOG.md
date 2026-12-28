@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Tytuł wideo w panelu transkryptu + nazwa pliku z tytułu.** Pod badge’ami (`en`, `N chars`) karty Transcript wyświetla się tytuł filmu (`.video-title`, ukryty gdy brak tytułu). Export używa tytułu jako nazwy pliku ze spacjami zamienionymi na `_` (`slugifyTitle` / `exportBaseName`): TXT, SRT, MD oraz tytuł okna druku PDF; znaki niedozwolone w nazwach plików (`\ / : * ? " < > |`) są usuwane, długość cięta do 120 znaków, fallback `transcript`. Reset („New transcript”) czyści i ukrywa tytuł.
+- **Tytuł wideo we wszystkich zakładkach + nazwa pliku z tytułu.** Tytuł filmu wyświetla się pod nagłówkiem karty Transcript (zakładki Transcript i AI Reconstruction) oraz karty Summary (zakładka AI Summary) — `#videoTitle` / `#summaryVideoTitle` (`.video-title`), ukryty gdy brak tytułu i czyszczony przy „New transcript". Export używa tytułu jako nazwy pliku ze spacjami zamienionymi na `_` (`slugifyTitle` / `exportBaseName`): TXT, SRT, MD oraz tytuł okna druku PDF; znaki niedozwolone w nazwach plików (\ / : * ? " < > |) są usuwane, długość cięta do 120 znaków, fallback `transcript`.
 - Usunięto popup informujący o wersji demo. Badge „demo”, serwerowy limit akcji AI i obsługa 429 pozostają bez zmian.
 - **FreeLLMAPI: krótszy timeout fazy nagłówków.** Nowa zmienna `FREELLMAPI_HEADERS_TIMEOUT_MS` (domyślnie 60000 ms) ogranicza tylko oczekiwanie na nagłówki odpowiedzi streamingu — guard bezczynności ciała zostaje 120 s, więc długi prefill na dużym transkrypcie nie jest ucinany. Powód: nazwa modelu to grupa platform, a jedna z nich przyjmuje żądanie i nie odpowiada; poprzednie 120 s oznaczało dwie minuty czekania, zanim fallback przejął pracę.
 

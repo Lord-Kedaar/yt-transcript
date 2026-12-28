@@ -1482,6 +1482,7 @@
           </button>
         </div>
       </div>
+      <div class="video-title" id="summaryVideoTitle" style="display:none"></div>
       <div class="summary-body prose" id="summaryBody">
         <p class="summary-placeholder">A summary will appear here after you click "Summarize with AI".</p>
       </div>
@@ -1607,6 +1608,7 @@
     const langBadge     = $('langBadge');
     const charBadge     = $('charBadge');
     const videoTitle    = $('videoTitle');
+    const summaryVideoTitle = $('summaryVideoTitle');
     const reconstructionMetaBadge = $('reconstructionMetaBadge');
     const aiProgress    = $('aiProgress');
     const aiProgressText= $('aiProgressText');
@@ -1732,8 +1734,10 @@
     /* RENDER: EMPTY */
     function renderEmpty() {
       emptyState.style.display = 'block';
-      videoTitle.textContent = '';
-      videoTitle.style.display = 'none';
+      for (const el of [videoTitle, summaryVideoTitle]) {
+        el.textContent = '';
+        el.style.display = 'none';
+      }
       toolbarShell.style.display = 'none';
       viewSwitcher.style.display = 'none';
       transcriptCard.style.display = 'none';
@@ -1844,9 +1848,11 @@
       charBadge.textContent = `${totalChars.toLocaleString('en-US')} chars`;
 
       const videoTitleText = String(td.title || '').trim();
-      videoTitle.textContent = videoTitleText;
-      videoTitle.title = videoTitleText;
-      videoTitle.style.display = videoTitleText ? '' : 'none';
+      for (const el of [videoTitle, summaryVideoTitle]) {
+        el.textContent = videoTitleText;
+        el.title = videoTitleText;
+        el.style.display = videoTitleText ? '' : 'none';
+      }
 
       transcriptRaw.innerHTML = snippets.length
         ? snippets.map((s, i) => `
