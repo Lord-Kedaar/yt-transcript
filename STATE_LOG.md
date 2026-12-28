@@ -355,3 +355,11 @@ curl http://127.0.0.1:4000/api/health
 - **E2E lokalnie:** martwy film → nowy komunikat; healthy film (Rick Astley) → 200
 - **Deploy Lenovo:** scp server.js (sha256 09ad0528… = lokalny), restart active, :4002 i publicznie → nowy komunikat dla martwego filmu, healthy 200
 - **Rollback:** git revert 4a19a7a
+
+## 2026-12-28 — ytTranscript: tytuł wideo w panelu transkryptu + nazwa pliku eksportu z tytułu (7842c40)
+- **Co:** W karcie Transcript pod badge'ami (`en`, `N chars`) wyświetla się tytuł filmu (`#videoTitle`, `.video-title`; ukryty gdy brak tytułu, czyszczony przy „New transcript"). Export używa tytułu jako nazwy pliku ze spacjami zamienionymi na `_` (`slugifyTitle`/`exportBaseName`): TXT/SRT/MD + `<title>` okna druku PDF; znaki `\ / : * ? " < > |` usuwane, limit 120 znaków, fallback `transcript`.
+- **Plik:** `index.html`, `CHANGELOG.md` — commit `7842c40` (push origin/main); wdrożone na Lenovo (scp, sha256 `bfcb2d3d…5e74`)
+- **Build:** brak build (statyczny `index.html`); inline JS `node --check` OK; `node --test test/*.test.js` 146/146
+- **Preview:** Chrome headless (CDP, 430×900) na Mac `:4000` i publicznym URL: tytuł „Apple Can't Stand Nvidia and I Finally Get Why" widoczny pod badge'ami; Export → `Apple_Can't_Stand_Nvidia_and_I_Finally_Get_Why.txt` / `.md`; „New transcript" → tytuł ukryty; 0 wyjątków JS; zrzut `/tmp/ytt_title_shot.png`
+- **Rollback:** `git revert 7842c40` + `scp`; kopie `index.html.bak-video-title-20261228-100443` (Mac + Lenovo, sha256 `117116ee…3343`)
+- **Status:** DONE_VERIFIED
