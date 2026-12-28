@@ -363,3 +363,11 @@ curl http://127.0.0.1:4000/api/health
 - **Preview:** Chrome headless (CDP, 430×900) na Mac `:4000` i publicznym URL: tytuł „Apple Can't Stand Nvidia and I Finally Get Why" widoczny pod badge'ami; Export → `Apple_Can't_Stand_Nvidia_and_I_Finally_Get_Why.txt` / `.md`; „New transcript" → tytuł ukryty; 0 wyjątków JS; zrzut `/tmp/ytt_title_shot.png`
 - **Rollback:** `git revert 7842c40` + `scp`; kopie `index.html.bak-video-title-20261228-100443` (Mac + Lenovo, sha256 `117116ee…3343`)
 - **Status:** DONE_VERIFIED
+
+## 2026-12-28 — ytTranscript: tytuł wideo także w zakładce AI Summary (66f2c8f)
+- **Co:** Dodano drugi węzeł tytułu `#summaryVideoTitle` w karcie Summary (pod nagłówkiem „Summary"). `renderTranscript()` ustawia oba (`#videoTitle`, `#summaryVideoTitle`) z `transcriptData.title`, `renderEmpty()` czyści oba. Tytuł widoczny we wszystkich zakładkach: Transcript, AI Reconstruction (wspólna karta) i AI Summary.
+- **Plik:** `index.html`, `CHANGELOG.md` — commit `66f2c8f` (push origin/main); Lenovo scp, sha256 `bdfde7ca…5c61`
+- **Build:** inline JS `node --check` OK
+- **Preview:** Chrome headless (CDP): po Fetch → tytuł w karcie Transcript; po Summarize → zakładka AI Summary pokazuje tytuł, powrót na Transcript → nadal widoczny; 0 wyjątków JS; zrzut `/tmp/ytt_summary_title_shot.png` (+ wersja publiczna `..._shot_pub.png`)
+- **Rollback:** `git revert 66f2c8f` + scp; poprzednia wersja: commit `7842c40` / plik `index.html.bak-video-title-20261228-100443`
+- **Status:** DONE_VERIFIED
