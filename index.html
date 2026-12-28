@@ -410,6 +410,16 @@
 
     .card-title svg { width: 15px; height: 15px; color: var(--primary); flex-shrink: 0; }
 
+    /* Video title — sits under the card header, above the transcript segments */
+    .video-title {
+      padding: 0 1rem 0.875rem;
+      font-size: 0.95rem;
+      font-weight: 600;
+      line-height: 1.4;
+      color: var(--fg);
+      overflow-wrap: anywhere;
+    }
+
     .card-body {
       padding: 1rem;
     }
@@ -1418,6 +1428,8 @@
         </div>
       </div>
 
+      <div class="video-title" id="videoTitle" style="display:none"></div>
+
       <div class="ai-progress" id="aiProgress" style="display:none" role="status" aria-live="polite">
         <div class="ai-progress-spinner" aria-hidden="true"></div>
         <span id="aiProgressText"></span>
@@ -1594,6 +1606,7 @@
     const transcriptReconstructed = $('transcriptReconstructed');
     const langBadge     = $('langBadge');
     const charBadge     = $('charBadge');
+    const videoTitle    = $('videoTitle');
     const reconstructionMetaBadge = $('reconstructionMetaBadge');
     const aiProgress    = $('aiProgress');
     const aiProgressText= $('aiProgressText');
@@ -1719,6 +1732,8 @@
     /* RENDER: EMPTY */
     function renderEmpty() {
       emptyState.style.display = 'block';
+      videoTitle.textContent = '';
+      videoTitle.style.display = 'none';
       toolbarShell.style.display = 'none';
       viewSwitcher.style.display = 'none';
       transcriptCard.style.display = 'none';
@@ -1827,6 +1842,11 @@
 
       langBadge.textContent = td.lang || '—';
       charBadge.textContent = `${totalChars.toLocaleString('en-US')} chars`;
+
+      const videoTitleText = String(td.title || '').trim();
+      videoTitle.textContent = videoTitleText;
+      videoTitle.title = videoTitleText;
+      videoTitle.style.display = videoTitleText ? '' : 'none';
 
       transcriptRaw.innerHTML = snippets.length
         ? snippets.map((s, i) => `
@@ -2308,9 +2328,26 @@
     }
 
     /* EXPORT */
+    // File name derived from the video title: spaces → underscores, characters
+    // that are illegal in file names dropped. Falls back to 'transcript'.
+    function slugifyTitle(title) {
+      return String(title || '')
+        .replace(/[\\/:*?"<>|]+/g, ' ')
+        .replace(/[\u0000-\u001f]+/g, ' ')
+        .replace(/\s+/g, '_')
+        .replace(/_+/g, '_')
+        .replace(/^_+|_+$/g, '')
+        .slice(0, 120)
+        .replace(/_+$/g, '');
+    }
+
+    function exportBaseName() {
+      return slugifyTitle(S.transcriptData?.title) || 'transcript';
+    }
+
     function exportTxt() {
       const text = S.reconstructedText || S.transcriptData?.snippets?.map(s => s.text).join('\n') || '';
-      downloadBlob(text, 'transcript.txt', 'text/plain;charset=utf-8');
+      downloadBlob(text, `${exportBaseName()}.txt`, 'text/plain;charset=utf-8');
       showToast('Exported as TXT');
     }
 
@@ -2320,7 +2357,7 @@
         const start = toSrtTime(s.start), end = toSrtTime(s.start + (s.duration || 3));
         return `${i+1}\n${start} --> ${end}\n${s.text}\n`;
       }).join('\n');
-      downloadBlob(srt, 'transcript.srt', 'text/plain;charset=utf-8');
+      downloadBlob(srt, `${exportBaseName()}.srt`, 'text/plain;charset=utf-8');
       showToast('Exported as SRT');
     }
 
@@ -2331,7 +2368,7 @@
       });
       if (S.reconstructedText) { lines.push('', '## AI reconstruction', '', S.reconstructedText); }
       if (S.summaryText) { lines.push('', '## Summary', '', S.summaryText); }
-      downloadBlob(lines.join('\n'), 'transcript.md', 'text/markdown;charset=utf-8');
+      downloadBlob(lines.join('\n'), `${exportBaseName()}.md`, 'text/markdown;charset=utf-8');
       showToast('Exported as Markdown');
     }
 
@@ -2343,7 +2380,7 @@
       ].join('\n');
       const w = window.open('', '_blank');
       if (w) {
-        w.document.write(`<html><head><title>${S.transcriptData?.title || 'Transcript'}</title>
+        w.document.write(`<html><head><title>${escapeHtml(exportBaseName())}</title>
           <style>body{font-family:Inter,Arial,sans-serif;padding:2rem;max-width:720px;margin:0 auto;line-height:1.7;white-space:pre-wrap;} h1{font-size:1.25rem;margin-bottom:1rem;}</style>
           </head><body><h1>${escapeHtml(S.transcriptData?.title || '')}</h1><p>${escapeHtml(content)}</p></body></html>`);
         w.document.close();
