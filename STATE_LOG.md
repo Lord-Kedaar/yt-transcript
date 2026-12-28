@@ -371,3 +371,11 @@ curl http://127.0.0.1:4000/api/health
 - **Preview:** Chrome headless (CDP): po Fetch → tytuł w karcie Transcript; po Summarize → zakładka AI Summary pokazuje tytuł, powrót na Transcript → nadal widoczny; 0 wyjątków JS; zrzut `/tmp/ytt_summary_title_shot.png` (+ wersja publiczna `..._shot_pub.png`)
 - **Rollback:** `git revert 66f2c8f` + scp; poprzednia wersja: commit `7842c40` / plik `index.html.bak-video-title-20261228-100443`
 - **Status:** DONE_VERIFIED
+
+## 2026-12-28 — ytTranscript: transkrypcja domyślnie w języku oryginalnym wideo (092d12e)
+- **Co:** Polskie wideo dostawało angielską transkrypcję. Przyczyna: `YTTRANSCRIPT_TRANSCRIPT_LANG` domyślnie `'en'` → `youtube-transcript-plus` wybiera track `languageCode === 'en'`; dla tego filmu YouTube zwraca `captionTracks = [en (asr), pl (asr)]` (auto-dubbing — `en` na pozycji 0), więc nawet „brak preferencji” (`tracks[0]`) dawało angielski. Fix: domyślnie `auto` — backend czyta `playerCaptionsTracklistRenderer.audioTracks[defaultAudioTrackIndex].audioTrackId` (np. `pl.4`) z Innertube `/player` i dopasowuje do `captionTracks`; nowy moduł `transcript-language.js` (`pickOriginalCaptionLanguage`, `captionTracklistFromPlayer`) + 6 testów. `?lang=en|pl` nadal wymusza; brak metadanych → stary fallback (pierwszy track).
+- **Plik:** `server.js`, `transcript-language.js` (nowy), `test/transcript-language.test.js` (nowy), `.env.example`, `CHANGELOG.md` — commit `092d12e` (push origin/main); Lenovo scp, sha256 server.js `d2f01260…556c`, transcript-language.js `bbd2e6e4…a4cd`
+- **Build:** `node --check` OK; `node --test test/*.test.js` 152/152 PASS (6 nowych); eslint: tylko 3 pre-existing prettier w server.js
+- **Preview:** Mac `:4000` i publiczny URL, film `-4R_CW2qs6U`: default → `lang=pl`, 1967 snippetów (wcześniej `lang=en`, 1943); `?lang=en` → en 1943; `?lang=auto` → pl; kontrolki: `_wMcb-vl8wY`/`jNQXAC9IVRw`/`DgNnWKhlo6s` → en bez zmian; zły lang → 400. Chrome headless: badge `pl`, tekst po polsku, tytuł widoczny; 0 wyjątków JS; zrzut `/tmp/ytt_pl_shot.png`
+- **Rollback:** `git revert 092d12e` + scp + restart; powrót do wymuszania `en`: `YTTRANSCRIPT_TRANSCRIPT_LANG=en` w `.env` + restart
+- **Status:** DONE_VERIFIED
